@@ -1,0 +1,9 @@
+Generated with the built-in image generator. The selected image was resized to a 512x512 RGBA PNG, then converted into a Windows ICO containing 16, 20, 24, 32, 40, 48, 64, 128 and 256 pixel frames. The original generated file is kept outside the repository; AppIcon.png is the project source asset.
+
+Final generation prompt:
+Use case: logo-brand.
+Asset type: production Windows desktop application / executable icon for "AD Access", an Active Directory credentials checker and password-change utility.
+Create one finished square application icon, ideally 512 by 512 pixels, with real alpha transparency outside its rounded corners. Show only the icon itself, not a mockup, sheet, presentation, or variants.
+Design: a large, bold, elegant white shield with a blue keyhole cutout at its center, on a softly rounded square tile in the existing application's royal-blue palette (#4E7DE8 and #315FCE). A very restrained deep-blue gradient may give the tile depth. The shield/keyhole should read as one simple coherent symbol for secure account access, with generous clean negative space, thick shapes, and excellent legibility at 16, 32 and 48 pixels.
+Composition: perfectly centered front view, icon fills about 90 percent of the canvas with a small transparent outer margin; clean crisp antialiased edges; balanced optically, professional Windows utility style.
+Constraints: absolutely no text, no letters, no AD monogram, no numbers, no tiny decorations, no fine strokes, no background scene, no cast shadow outside the tile, no watermark. Do not reproduce any existing vendor's logo.

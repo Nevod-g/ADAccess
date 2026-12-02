@@ -9,7 +9,7 @@
     <Title>AD Access Tests</Title>
     <AssemblyTitle>AD Access Tests</AssemblyTitle>
     <Product>AD Access</Product>
-    <Description>Локальные проверки сценариев AD Access без обращения к Active Directory и изменения доменных паролей.</Description>
+    <Description>Offline checks for AD Access account and password workflows without contacting Active Directory or changing domain passwords.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\ADAccess\ADAccess.csproj" />

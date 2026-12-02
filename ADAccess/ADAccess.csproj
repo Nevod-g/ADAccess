@@ -10,8 +10,11 @@
     <Title>AD Access</Title>
     <AssemblyTitle>AD Access</AssemblyTitle>
     <Product>AD Access</Product>
-    <Description>Приложение для Windows: проверка учётных данных Active Directory, диагностика доступа, контроль срока действия и самостоятельная смена текущего, временного или истёкшего пароля.</Description>
-    <ApplicationIcon>ad-billboard_icon-icons.com_72255.ico</ApplicationIcon>
+    <Description>Compact Windows desktop utility for Active Directory credential checks, account status, password expiry, self-service password changes and connection diagnostics.</Description>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets\AppIcon.ico" />
+  </ItemGroup>
 </Project>

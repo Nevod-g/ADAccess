@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using ADAccess.Models;
 
@@ -9,32 +10,37 @@ public static class DiagnosticReport
     // Passwords are deliberately not accepted by any report-building method.
     public static string ForCredentials(ConnectionSettings settings, CredentialResult result)
     {
-        var report = Header(settings, "Проверка учётных данных");
-        report.AppendLine($"Результат: {result.Title}").AppendLine(result.Message).AppendLine($"Код: {result.Code}");
+        var report = Header(settings, "Credential check");
+        report.AppendLine($"Result: {result.Title}").AppendLine(result.Message).AppendLine($"Code: {result.Code}");
         if (result.Account is { } account)
         {
-            report.AppendLine($"Пользователь: {account.DisplayName}")
-                .AppendLine($"UPN: {account.PrincipalName}").AppendLine($"Контроллер: {account.DomainController}")
-                .AppendLine($"Пароль изменён: {account.PasswordLastSet?.ToLocalTime().ToString("g") ?? "неизвестно"}")
-                .AppendLine($"Срок пароля: {(account.PasswordNeverExpires ? "не ограничен" : account.PasswordExpiresAt?.ToLocalTime().ToString("g") ?? "неизвестно")}");
+            report.AppendLine($"User: {account.DisplayName}")
+                .AppendLine($"UPN: {account.PrincipalName}").AppendLine($"Controller: {account.DomainController}")
+                .AppendLine($"Password set: {FormatDate(account.PasswordLastSet)}")
+                .AppendLine($"Password expiry: {(account.PasswordNeverExpires ? "Never expires" : FormatDate(account.PasswordExpiresAt))}");
             if (account.Warning != null) report.AppendLine(account.Warning);
         }
         return report.ToString();
     }
 
     public static string ForPasswordChange(ConnectionSettings settings, PasswordChangeResult result) =>
-        Header(settings, "Смена пароля").AppendLine($"Результат: {result.Title}")
-            .AppendLine(result.Message).AppendLine($"Код: {result.Code}").ToString();
+        Header(settings, "Password change").AppendLine($"Result: {result.Title}")
+            .AppendLine(result.Message).AppendLine($"Code: {result.Code}").ToString();
 
     public static string ForNetwork(ConnectionSettings settings, NetworkResult result) =>
-        Header(settings, "Диагностика сети").AppendLine($"Узел: {result.Host}")
-            .AppendLine($"DNS: {result.DnsResolved}; {result.Addresses}")
-            .AppendLine($"TCP 389: {result.LdapReachable}").AppendLine($"TCP 445: {result.PasswordServiceReachable}")
-            .AppendLine($"Время: {result.ElapsedMilliseconds} мс").ToString();
+        Header(settings, "Network diagnostics").AppendLine($"Host: {result.Host}")
+            .AppendLine($"DNS: {(result.DnsResolved ? "Resolved" : "Not resolved")}; {result.Addresses}")
+            .AppendLine($"TCP 389: {Reachability(result.LdapReachable)}")
+            .AppendLine($"TCP 445: {Reachability(result.PasswordServiceReachable)}")
+            .AppendLine($"Elapsed: {result.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture)} ms").ToString();
 
     private static StringBuilder Header(ConnectionSettings settings, string operation) => new StringBuilder()
-        .AppendLine("AD Access · диагностический отчёт").AppendLine($"Время: {DateTimeOffset.Now:O}")
-        .AppendLine($"Операция: {operation}").AppendLine($"Домен: {settings.Domain}")
-        .AppendLine($"Логин: {settings.UserName}").AppendLine($"Целевой узел: {settings.Target}")
-        .AppendLine("Пароли в отчёт не включаются.").AppendLine();
+        .AppendLine("AD Access · diagnostic report").AppendLine($"Timestamp: {DateTimeOffset.Now:O}")
+        .AppendLine($"Operation: {operation}").AppendLine($"Domain: {settings.Domain}")
+        .AppendLine($"Username: {settings.UserName}").AppendLine($"Target: {settings.Target}")
+        .AppendLine("No passwords are included.").AppendLine();
+
+    private static string FormatDate(DateTimeOffset? value) =>
+        value?.ToLocalTime().ToString("MMM d, yyyy HH:mm", CultureInfo.GetCultureInfo("en-US")) ?? "Unknown";
+    private static string Reachability(bool available) => available ? "Reachable" : "Unavailable";
 }

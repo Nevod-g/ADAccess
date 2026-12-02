@@ -1,143 +1,135 @@
+<img src="ADAccess/Assets/AppIcon.png" alt="AD Access icon" width="64" />
+
 # AD Access
 
-**AD Access** — настольное приложение для проверки доступа к Active Directory Domain Services (AD DS). Оно помогает пользователям и службе поддержки проверить
-учётные данные, определить причину отказа во входе и самостоятельно сменить текущий, временный или истёкший пароль.
-Приложение показывает состояние учётной записи и срок действия пароля, диагностирует подключение к контроллеру домена и формирует отчёт для поддержки без сохранения паролей.
+A compact Windows desktop tool for checking **Active Directory credentials**, understanding account restrictions and changing a current, temporary or expired password.
 
-Разработано для Windows на WPF и .NET 10. Не требует RSAT и сторонних NuGet-зависимостей.
+Built with **WPF and .NET 10**. No RSAT installation or third-party NuGet packages are required.
 
-Название продукта: **AD Access**. Имя решения, основной сборки и корневой namespace: `ADAccess`.
+[Russian documentation](README.ru.md)
 
-## Возможности
+## Features
 
-- Проверка доменного логина и текущего / временного пароля.
-- Раздельные сообщения: требуется сменить временный пароль (`773`), пароль
-  истёк (`532`), неверные данные (`52e`), пользователь не найден (`525`),
-  учётная запись отключена (`533`), истекла (`701`), заблокирована (`775`),
-  вход ограничен временем или рабочей станцией (`530` / `531`). Это
-  шестнадцатеричные подстатусы AD, а не номера LDAP resultCode.
-- При `773` и `532` автоматически открывается форма смены. Сам пароль
-  изменяется только после нажатия «Сменить пароль».
-- Смена пароля по известному текущему / временному паролю, включая пароль,
-  с которым обычный вход запрещён из-за требования смены.
-- После успешной проверки: имя, UPN, фактический контроллер, дата смены
-  и вычисленный доменом срок действия пароля. Предупреждение за 7 дней.
-- Диагностика DNS, TCP 389 (LDAP) и TCP 445 (SMB) без использования пароля.
-- Необязательный выбор контроллера домена, индикатор Caps Lock,
-  подтверждение нового пароля, очистка паролей и диагностический отчёт.
+- Check a domain username and password with a single request.
+- Recognize required password changes, expired passwords, locked or disabled accounts, expired accounts and sign-in restrictions.
+- Open the password-change form when AD requires a new password.
+- Change your own password using the current or temporary password.
+- View account details, the responding controller, the last password-change date and the effective password expiry date.
+- Warn when a password expires within seven days.
+- Check DNS, LDAP and SMB connectivity without sending credentials.
+- Copy an English diagnostic report that excludes passwords.
 
-## Запуск и сборка
+The interface uses a shared connection form and three compact tabs: **Account**, **Change password** and **Network**. The default window is 900 × 580; it can be reduced to 800 × 540.
 
-Для разработки нужны Windows и .NET 10 SDK. Для обычного запуска собранной
-версии — .NET 10 **Desktop Runtime** соответствующей архитектуры.
+![AD Access account details](docs/screenshots/account.png)
 
-Из каталога решения:
+*Screenshot uses offline demo data.*
+
+## Requirements
+
+- Windows with network or VPN access to an Active Directory Domain Services environment.
+- **.NET 10 Desktop Runtime** for running a framework-dependent build.
+- **.NET 10 SDK** for building the application.
+
+This tool targets **AD DS**, not Microsoft Entra ID or arbitrary LDAP directories.
+
+## Build and run
+
+From the repository root:
 
 ```powershell
 dotnet build .\ADAccess.sln -c Release
 .\ADAccess\bin\Release\net10.0-windows\ADAccess.exe
 ```
 
-Укажите DNS- или NetBIOS-имя домена и **короткое имя пользователя
-(sAMAccountName)**, например `ivan.petrov`. В этой версии UPN/email и
-`DOMAIN\user` как входной логин не поддерживаются: домен задаётся отдельно.
-Это исключает небезопасное угадывание короткого имени из адреса почты
-при смене пароля. UPN показывается в сведениях, если его вернул каталог.
+The solution, main assembly and root namespace are named `ADAccess`. The product name is **AD Access**.
 
-Автоматически подставленный домен — подсказка из окружения, а не подтверждение
-принадлежности к AD. Если указываете конкретный контроллер, он должен
-принадлежать выбранному домену. Контроллер вводится как имя узла, без URL,
-пути и номера порта. Требуется корпоративная сеть или VPN с доступом к AD.
+## Check credentials
 
-## Смена временного / истёкшего пароля
+1. Enter the DNS or NetBIOS domain name.
+2. Enter the **short AD username (sAMAccountName)**, such as `j.smith`.
+3. Enter the current or temporary password.
+4. Select **Check access**.
 
-1. Введите домен, короткое имя и текущий / временный пароль.
-2. Нажмите «Проверить учётные данные».
-3. Если AD вернёт требование смены, откроется раздел «Смена пароля».
-4. Введите новый пароль и подтверждение, затем нажмите «Сменить пароль».
-5. После подтверждённого успеха все поля паролей очищаются. При необходимости
-   введите новый пароль слева и проверьте вход отдельным нажатием.
+Enter the domain separately. Email/UPN and `DOMAIN\user` are not supported as input usernames; the application never guesses sAMAccountName from an email address. The UPN returned by AD is shown in account details.
 
-Раздел смены доступен и вручную: предварительная успешная проверка не нужна.
-Это операция смены собственного пароля с проверкой старого, а не
-административный сброс. Администраторские учётные данные не запрашиваются.
-Проверка сложности, истории и минимального возраста пароля остаётся за AD;
-приложение не подменяет действующую политику условными локальными правилами.
+A domain detected from the current PC is only a suggestion. Verify it before checking credentials. To target a specific controller, expand **Domain controller** and enter its hostname without a URL, path or port. The controller must belong to the selected domain.
 
-## Соединения и ограничения
+## Change a password
 
-- Проверка использует ADSI с `Secure | Signing | Sealing` (согласование
-  Windows-аутентификации, подпись и шифрование SASL), без простого LDAP bind.
-- Смена использует Windows `NetUserChangePassword`. Перед ней нет попытки
-  LDAP-входа, которая могла бы отвергнуть истёкший пароль. Необходимы право
-  смены собственного пароля и доступность служб Windows на контроллере.
-- Диагностика портов — предварительная проверка, а не гарантия доступности
-  всех SMB/RPC-операций или разрешений. При указании только домена сетевые
-  пробы используют его DNS-адреса; для точной диагностики задайте контроллер.
-- Если AD не вернул подстатус, приложение показывает известный HRESULT
-  либо общую ошибку и не делает вывод о необходимости смены пароля.
-- Недоступность дополнительных атрибутов не отменяет уже успешный вход.
-  Неизвестный срок пароля отображается как неизвестный, а не бессрочный.
-- Пароли не записываются на диск, в настройки, отчёт или журнал приложения.
-  Во время операции они присутствуют в памяти. Отчёт содержит домен,
-  логин и сведения каталога — его следует передавать только своей поддержке.
-- Автоматических повторов и фоновых проверок нет. Во время запроса
-  управление блокируется и восстанавливается через `finally`. Закрытие окна
-  откладывается до ответа: закрытие не должно создавать ложное впечатление,
-  что отправленная смена пароля была отменена. Сетевое время ожидания
-  ADSI / NetAPI определяется Windows; кнопки отмены для них нет.
-- Это инструмент AD DS, а не Microsoft Entra ID или произвольного LDAP-сервера.
+When AD reports that a password must change or has expired, the **Change password** tab opens automatically. Enter and confirm a new password, then select **Change password**.
 
-## Проверки без домена
+The tab is also available manually. A successful preliminary credential check is not required: an expired password may be rejected for sign-in but still be valid for changing the password.
 
-В `ADAccess.Tests` находится исполняемый набор проверок без внешних тестовых
-пакетов. Все обращения к AD и смене пароля заменены локальными имитациями:
+This is a self-service password change that requires the existing password, not an administrative reset. The controller enforces length, complexity, history and minimum-age policy. Password fields are cleared after a confirmed successful change. Enter the new password and run a separate check if needed.
+
+## Account status
+
+AD diagnostic subcodes are interpreted separately from the LDAP result code:
+
+| AD subcode (hex) | Meaning |
+| --- | --- |
+| `773` | Password change required at next sign-in |
+| `532` | Password expired |
+| `52e` | Credentials not accepted |
+| `525` | User not found |
+| `533` | Account disabled |
+| `701` | Account expired |
+| `775` | Account locked |
+| `530` / `531` | Sign-in time or workstation restriction |
+
+If AD does not provide a specific subcode, the application shows a known Windows error or a general result. It does not infer that a password change is required.
+
+## Connections and privacy
+
+- Credential checks use ADSI with `Secure | Signing | Sealing`: Windows authentication with signing and SASL encryption, without a simple LDAP bind.
+- Password changes use Windows `NetUserChangePassword`, without a preliminary LDAP bind. The account needs the right to change its own password and access to the controller's Windows services.
+- Network diagnostics check DNS, TCP 389 (LDAP) and TCP 445 (SMB). Open ports do not prove that all required SMB/RPC operations or permissions are available. Specify a controller for a targeted check.
+- Missing optional account attributes do not invalidate an accepted password. An unknown expiry date is shown as unknown, not as a non-expiring password.
+- Passwords are not written to disk, settings, reports or application logs. They remain in memory while an operation is running.
+- Reports contain the domain, username and directory details. Share them only with the appropriate support team.
+- No automatic retries or background sign-in checks are performed. Controls are restored after every operation.
+- Closing is deferred while a request is running. Closing a window cannot cancel a submitted password change. ADSI and NetAPI network timeouts are controlled by Windows.
+
+## Offline checks
+
+Run the executable test suite without external test packages:
 
 ```powershell
 dotnet run --project .\ADAccess.Tests\ADAccess.Tests.csproj -c Release
+```
+
+To also render the main UI states at the default and minimum window sizes:
+
+```powershell
 dotnet run --project .\ADAccess.Tests\ADAccess.Tests.csproj -c Release -- --render .\artifacts\ui
 ```
 
-Проверяются разбор подстатусов, ошибки политики, валидация, LDAP-экранирование,
-сентинелы FILETIME, единственный вызов Windows API, переход к смене
-временного пароля, отсутствие автоматической смены, очистка секретов,
-восстановление кнопок после исключения и защита от двойного нажатия.
-Дополнительный параметр создаёт изображения основных экранов с тестовыми
-данными; эти изображения не являются результатами настоящей проверки AD.
+The suite uses local fakes; it does not authenticate against AD or change a domain password. It covers diagnostic codes, validation, policy errors, LDAP escaping, FILETIME sentinels, single-call password changes, required-change navigation, secret clearing, exception recovery and duplicate-submission prevention.
 
-Для приёмки в реальном домене нужна отдельная тестовая учётная запись:
-проверить состояния «сменить пароль при следующем входе» и «пароль истёк»,
-отказ по политике и успешную смену с последующим входом новым паролем.
-Локальные проверки не подтверждают политики и сетевые разрешения вашего AD.
+Real-domain acceptance requires a dedicated test account to verify forced-change, expiry, policy rejection and successful password-change scenarios in your own network.
 
-## Аналогичные проекты и идеи
+## Icon assets
 
-Исследованы следующие проекты. Их код и зависимости не переносились:
+- [512 × 512 PNG](ADAccess/Assets/AppIcon.png), with transparency, retained as a source asset.
+- [Windows ICO](ADAccess/Assets/AppIcon.ico), with 16, 20, 24, 32, 40, 48, 64, 128 and 256 pixel frames.
+- [Image-generation prompt](ADAccess/Assets/AppIcon.prompt.txt).
 
-- [DirectoryLib](https://github.com/westerndigitalcorporation/DirectoryLib) —
-  .NET-обёртка с отдельными состояниями неверного, истёкшего и временного
-  пароля, блокировки и других ограничений. Полезный образец классификации.
-- [LDAP Tool Box Self Service Password](https://github.com/ltb-project/self-service-password) —
-  самостоятельная смена пароля, проверка политики и поддержка AD.
-- [PassPort](https://github.com/hanej/PassPort) — портал смены паролей,
-  определение действующей политики и уведомления об истечении срока.
-- [PassCore](https://github.com/unosquare/passcore) — пример интерфейса
-  самостоятельной смены пароля для AD. Репозиторий архивирован; использовать
-  его как новую зависимость не предлагается.
+The ICO is used by the executable, window and taskbar.
 
-Следующие небольшие улучшения, которые можно добавить отдельно:
+## Related projects and protocol references
 
-1. Профили доменов / контроллеров с сохранением только адресов, без паролей.
-2. Отображение действующей политики конкретного пользователя, включая
-   fine-grained password policies, до отправки нового пароля.
-3. Проверка LDAPS: доступность 636, срок и доверие сертификату контроллера.
-4. Автопоиск контроллера через DNS SRV с показом выбранного узла.
-5. Локальная история результатов без секретов, с явной кнопкой очистки.
+Related projects informed the workflows; their code and dependencies were not copied:
 
-## Документация протоколов
+- [DirectoryLib](https://github.com/westerndigitalcorporation/DirectoryLib): distinct credential and account states.
+- [LDAP Tool Box Self Service Password](https://github.com/ltb-project/self-service-password): self-service password changes and policy feedback.
+- [PassPort](https://github.com/hanej/PassPort): password expiry and effective-policy workflows.
+- [PassCore](https://github.com/unosquare/passcore): an archived AD password-change interface.
+
+Protocol documentation:
 
 - [NetUserChangePassword](https://learn.microsoft.com/en-us/windows/win32/api/lmaccess/nf-lmaccess-netuserchangepassword)
 - [ADSI Win32 error codes](https://learn.microsoft.com/en-us/windows/win32/adsi/win32-error-codes)
 - [Windows error codes 1700–3999](https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1700-3999-)
-- [Вычисление msDS-UserPasswordExpiryTimeComputed](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/f9e9b7e2-c7ac-4db6-ba38-71d9696981e9)
+- [Computed password expiry](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-adts/f9e9b7e2-c7ac-4db6-ba38-71d9696981e9)
 - [pwdLastSet](https://learn.microsoft.com/en-us/windows/win32/adschema/a-pwdlastset)

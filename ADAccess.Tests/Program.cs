@@ -95,7 +95,7 @@ internal static class Program
         {
             foreach (uint code in new uint[] { 5, 86, 1325, 2244, 2245, 2246, 1909, 1722, 2221, 99999 })
                 True(!DirectoryErrorMapper.FromPasswordChangeStatus(code).Success);
-            True(DirectoryErrorMapper.FromPasswordChangeStatus(2245).Title.Contains("политикой"));
+            True(DirectoryErrorMapper.FromPasswordChangeStatus(2245).Title.Contains("policy"));
         });
         Test("Temporary password opens the change form without changing anything", () =>
         {
@@ -103,7 +103,7 @@ internal static class Program
             var window = CreateWindow(service);
             Click(window, "CheckButton");
             Equal(Visibility.Visible, Find<StackPanel>(window, "PasswordChangePanel").Visibility);
-            True(Find<TextBlock>(window, "StatusTitle").Text.Contains("временный"));
+            True(Find<TextBlock>(window, "StatusTitle").Text.Contains("required"));
             Equal(1, service.CheckCalls);
             Equal(0, service.ChangeCalls);
             True(Find<Button>(window, "CheckButton").IsEnabled);
@@ -140,7 +140,7 @@ internal static class Program
             Find<PasswordBox>(window, "ConfirmPassword").Password = "new test secret";
             Click(window, "ChangePasswordButton");
             Equal(1, service.ChangeCalls);
-            True(Find<TextBlock>(window, "StatusTitle").Text.Contains("политикой"));
+            True(Find<TextBlock>(window, "StatusTitle").Text.Contains("policy"));
             Equal("", Find<PasswordBox>(window, "NewPassword").Password);
             Equal("", Find<PasswordBox>(window, "ConfirmPassword").Password);
             Equal("old test secret", Find<PasswordBox>(window, "CurrentPassword").Password);
@@ -225,7 +225,7 @@ internal static class Program
             Equal(1, service.NetworkCalls);
             Equal(0, service.CheckCalls);
             Equal(0, service.ChangeCalls);
-            Equal("Порт доступен", Find<TextBlock>(window, "NetworkLdap").Text);
+            Equal("Reachable", Find<TextBlock>(window, "NetworkLdap").Text);
             window.Close();
         });
 
@@ -238,8 +238,8 @@ internal static class Program
 
     private static ConnectionSettings Settings() => new("example.invalid", "test.user");
     private static CredentialResult MustChange() => DirectoryErrorMapper.FromDirectoryError(unchecked((int)0x8007052e), "data 773, v4563");
-    private static CredentialResult Success() => new(CredentialStatus.Success, "Учётные данные подтверждены",
-        "Контроллер домена принял логин и пароль.", "LDAP bind OK",
+    private static CredentialResult Success() => new(CredentialStatus.Success, "Credentials accepted",
+        "The domain controller accepted the username and password.", "LDAP bind OK",
         new AccountDetails("Test User", "test.user@example.invalid", "dc01.example.invalid", DateTimeOffset.Now.AddDays(-25), DateTimeOffset.Now.AddDays(5), false));
 
     private static MainWindow CreateWindow(FakeDirectoryService service)
@@ -263,17 +263,17 @@ internal static class Program
         window.ShowActivated = false;
         window.Show();
         Find<PasswordBox>(window, "CurrentPassword").Clear();
-        Render(window, Path.Combine(directory, "01-start.png"), 1204, 820);
+        Render(window, Path.Combine(directory, "01-start.png"), 884, 541);
         Find<PasswordBox>(window, "CurrentPassword").Password = "old test secret";
         Click(window, "CheckButton");
-        Render(window, Path.Combine(directory, "02-temporary-password.png"), 1204, 820);
-        Render(window, Path.Combine(directory, "03-minimum-size.png"), 1064, 700);
+        Render(window, Path.Combine(directory, "02-temporary-password.png"), 884, 541);
+        Render(window, Path.Combine(directory, "03-minimum-size.png"), 784, 501);
         service.CredentialResult = Success();
         Click(window, "CheckButton");
-        Render(window, Path.Combine(directory, "04-success.png"), 1204, 820);
+        Render(window, Path.Combine(directory, "04-success.png"), 884, 541);
         Click(window, "NetworkNavigation");
         Click(window, "NetworkButton");
-        Render(window, Path.Combine(directory, "05-network.png"), 1204, 820);
+        Render(window, Path.Combine(directory, "05-network.png"), 884, 541);
         window.Close();
     }
 

@@ -38,7 +38,7 @@ public sealed class ActiveDirectoryService : IDirectoryService
     public Task<CredentialResult> CheckCredentialsAsync(ConnectionSettings settings, string password) => Task.Run(() =>
     {
         var validation = InputValidator.ValidateCredentials(settings, password);
-        if (validation != null) return new CredentialResult(CredentialStatus.Error, "Проверьте введённые данные", validation, "VALIDATION");
+        if (validation != null) return new CredentialResult(CredentialStatus.Error, "Check your input", validation, "VALIDATION");
         try
         {
             // Construct, bind, query and dispose on the same worker thread (ADSI uses COM).
@@ -56,10 +56,10 @@ public sealed class ActiveDirectoryService : IDirectoryService
             {
                 // An optional directory query must never turn an accepted password into a failed login.
                 account = new AccountDetails("—", "—", controller, null, null, false,
-                    "Вход подтверждён, но дополнительные атрибуты недоступны. Срок действия пароля неизвестен.");
+                    "Credentials accepted; additional attributes are unavailable. Password expiry is unknown.");
             }
-            return new CredentialResult(CredentialStatus.Success, "Учётные данные подтверждены",
-                "Контроллер домена принял логин и пароль. Ниже — доступные сведения об учётной записи.", "LDAP bind OK", account);
+            return new CredentialResult(CredentialStatus.Success, "Credentials accepted",
+                "The domain controller accepted the username and password.", "LDAP bind OK", account);
         }
         catch (DirectoryServicesCOMException ex)
         {
@@ -71,8 +71,8 @@ public sealed class ActiveDirectoryService : IDirectoryService
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
-            return new CredentialResult(CredentialStatus.Error, "Не удалось подключиться к каталогу",
-                "Проверьте имя домена, контроллер и настройки корпоративной сети.", $"HRESULT 0x{ex.HResult:X8}");
+            return new CredentialResult(CredentialStatus.Error, "Directory connection failed",
+                "Check the domain, controller name and network connection.", $"HRESULT 0x{ex.HResult:X8}");
         }
     });
 
@@ -80,7 +80,7 @@ public sealed class ActiveDirectoryService : IDirectoryService
     {
         var error = InputValidator.ValidateCredentials(settings, currentPassword)
             ?? InputValidator.ValidateNewPassword(currentPassword, newPassword, newPassword);
-        if (error != null) return new PasswordChangeResult(false, "Проверьте введённые данные", error, "VALIDATION");
+        if (error != null) return new PasswordChangeResult(false, "Check your input", error, "VALIDATION");
         // Do not LDAP-bind first: an expired/temporary password may be rejected for logon,
         // yet still be valid for this self-service Windows password-change operation.
         var status = _passwordApi.ChangePassword(settings.Target, settings.UserName, currentPassword, newPassword);
@@ -99,7 +99,7 @@ public sealed class ActiveDirectoryService : IDirectoryService
         }
         catch (Exception ex) when (ex is SocketException or TimeoutException or ArgumentException)
         {
-            return new NetworkResult(settings.Target, false, "Имя не разрешено", false, false, timer.ElapsedMilliseconds);
+            return new NetworkResult(settings.Target, false, "Name not resolved", false, false, timer.ElapsedMilliseconds);
         }
         var probes = await Task.WhenAll(ProbePortAsync(settings.Target, 389), ProbePortAsync(settings.Target, 445));
         return new NetworkResult(settings.Target, true, string.Join(", ", addresses.Select(a => a.ToString())), probes[0], probes[1], timer.ElapsedMilliseconds);
@@ -125,16 +125,16 @@ public sealed class ActiveDirectoryService : IDirectoryService
         search.PropertiesToLoad.AddRange(new[] { "displayName", "userPrincipalName", "pwdLastSet", "msDS-UserPasswordExpiryTimeComputed", "userAccountControl" });
         using var matches = search.FindAll();
         if (matches.Count != 1)
-            return new AccountDetails("—", "—", controller, null, null, false, "Вход подтверждён. Дополнительные сведения о пользователе недоступны.");
+            return new AccountDetails("—", "—", controller, null, null, false, "Credentials accepted. Additional account details are unavailable.");
         var result = matches[0];
         var expiry = GetInteger(result, "msDS-UserPasswordExpiryTimeComputed");
         var flags = GetInteger(result, "userAccountControl") ?? 0;
         var neverExpires = (flags & 0x10000) != 0;
         return new AccountDetails(GetString(result, "displayName"), GetString(result, "userPrincipalName"), controller,
             FromFileTime(GetInteger(result, "pwdLastSet")), FromFileTime(expiry), neverExpires,
-            expiry == null ? "Каталог не вернул срок действия пароля." : expiry == long.MaxValue && !neverExpires
-                ? "Каталог не вычисляет срок действия пароля для этого типа учётной записи." : expiry == 0 && !neverExpires
-                ? "Каталог сообщает требование смены пароля. Если оно установлено только что, повторный вход может потребовать смену." : null);
+            expiry == null ? "The directory did not return a password expiry date." : expiry == long.MaxValue && !neverExpires
+                ? "The directory does not compute password expiry for this account type." : expiry == 0 && !neverExpires
+                ? "The directory requires a password change. A recently applied requirement may take effect at the next sign-in." : null);
     }
 
     private static string GetString(SearchResult result, string property) =>
