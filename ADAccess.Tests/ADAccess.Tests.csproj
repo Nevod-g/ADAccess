@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <AssemblyName>ADAccess.Tests</AssemblyName>
+    <RootNamespace>ADAccess.Tests</RootNamespace>
+    <Title>AD Access Tests</Title>
+    <AssemblyTitle>AD Access Tests</AssemblyTitle>
+    <Product>AD Access</Product>
+    <Description>Локальные проверки сценариев AD Access без обращения к Active Directory и изменения доменных паролей.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ADAccess\ADAccess.csproj" />
+  </ItemGroup>
+</Project>
