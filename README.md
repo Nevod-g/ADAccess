@@ -19,7 +19,7 @@ Built with **WPF and .NET 10**. No RSAT installation or third-party NuGet packag
 - Check DNS, LDAP and SMB connectivity without sending credentials.
 - Copy an English diagnostic report that excludes passwords.
 
-The interface uses a shared connection form and three compact tabs: **Account**, **Change password** and **Network**. The default window is 900 × 580; it can be reduced to 800 × 540.
+The interface uses a shared connection form and three compact tabs: **Account**, **Change Password** and **Network**. The default window is 900 × 580; it can be reduced to 800 × 540. Buttons, tabs and field labels use title case; hints and messages use sentence case.
 
 ![AD Access account details](docs/screenshots/account.png)
 
@@ -49,15 +49,15 @@ The solution, main assembly and root namespace are named `ADAccess`. The product
 1. Enter the DNS or NetBIOS domain name.
 2. Enter the **short AD username (sAMAccountName)**, such as `j.smith`.
 3. Enter the current or temporary password.
-4. Select **Check access**.
+4. Select **Check Access**.
 
 Enter the domain separately. Email/UPN and `DOMAIN\user` are not supported as input usernames; the application never guesses sAMAccountName from an email address. The UPN returned by AD is shown in account details.
 
-A domain detected from the current PC is only a suggestion. Verify it before checking credentials. To target a specific controller, expand **Domain controller** and enter its hostname without a URL, path or port. The controller must belong to the selected domain.
+A domain detected from the current PC is only a suggestion. Verify it before checking credentials. To target a specific controller, expand **Domain Controller** and enter its hostname without a URL, path or port. The controller must belong to the selected domain.
 
 ## Change a password
 
-When AD reports that a password must change or has expired, the **Change password** tab opens automatically. Enter and confirm a new password, then select **Change password**.
+When AD reports that a password must change or has expired, the **Change Password** tab opens automatically. Enter and confirm a new password, then select **Change Password**.
 
 The tab is also available manually. A successful preliminary credential check is not required: an expired password may be rejected for sign-in but still be valid for changing the password.
 

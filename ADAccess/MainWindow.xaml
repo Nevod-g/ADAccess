@@ -140,20 +140,20 @@
                                      AutomationProperties.Name="Username" ToolTip="Short AD username (sAMAccountName), without domain or email."/>
                         </StackPanel>
                         <StackPanel Grid.Column="4">
-                            <TextBlock Text="Current password" Style="{StaticResource Label}"/>
+                            <TextBlock Text="Current Password" Style="{StaticResource Label}"/>
                             <PasswordBox x:Name="CurrentPassword" PasswordChanged="Password_Changed"
-                                         AutomationProperties.Name="Current or temporary password" ToolTip="Current or temporary password. Passwords are never saved."/>
+                                         AutomationProperties.Name="Current or Temporary Password" ToolTip="Current or temporary password. Passwords are never saved."/>
                             <TextBlock x:Name="CapsLockHint" Text="Caps Lock is on" FontSize="11"
                                        Foreground="#946216" Margin="0,4,0,0" Visibility="Collapsed"/>
                         </StackPanel>
-                        <Button x:Name="CheckButton" Grid.Column="6" Content="Check access" VerticalAlignment="Top"
+                        <Button x:Name="CheckButton" Grid.Column="6" Content="Check Access" VerticalAlignment="Top"
                                 Style="{StaticResource PrimaryButton}" Margin="0,22,0,0" Click="CheckButton_Click"/>
                     </Grid>
-                    <Expander Header="Domain controller" FontSize="11" Foreground="#66758B" Margin="0,9,0,0">
+                    <Expander Header="Domain Controller" FontSize="11" Foreground="#66758B" Margin="0,9,0,0">
                         <Grid Margin="0,8,0,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <TextBox x:Name="ServerName" MaxLength="253" TextChanged="Identity_TextChanged"
-                                     AutomationProperties.Name="Domain controller" ToolTip="Optional controller hostname, for example dc01.corp.example.com."/>
+                                     AutomationProperties.Name="Domain Controller" ToolTip="Optional controller hostname, for example dc01.corp.example.com."/>
                             <TextBlock Grid.Column="2" Text="Optional. Leave blank to use the domain." Style="{StaticResource Hint}" VerticalAlignment="Center"/>
                         </Grid>
                     </Expander>
@@ -175,7 +175,7 @@
                         <StackPanel x:Name="NavigationPanel" Orientation="Horizontal">
                             <RadioButton x:Name="CheckNavigation" GroupName="Navigation" Content="Account" IsChecked="True"
                                          Style="{StaticResource TabButton}" Click="CheckNavigation_Click"/>
-                            <RadioButton x:Name="ChangeNavigation" GroupName="Navigation" Content="Change password"
+                            <RadioButton x:Name="ChangeNavigation" GroupName="Navigation" Content="Change Password"
                                          Style="{StaticResource TabButton}" Click="ChangeNavigation_Click"/>
                             <RadioButton x:Name="NetworkNavigation" GroupName="Navigation" Content="Network"
                                          Style="{StaticResource TabButton}" Click="NetworkNavigation_Click"/>
@@ -194,11 +194,11 @@
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="User" Style="{StaticResource DetailLabel}"/>
                                     <TextBlock x:Name="AccountDisplayName" Grid.Column="1" Text="—" Style="{StaticResource DetailValue}" FontWeight="SemiBold"/>
-                                    <TextBlock Grid.Row="1" Text="Sign-in name" Style="{StaticResource DetailLabel}"/>
+                                    <TextBlock Grid.Row="1" Text="Sign-in Name" Style="{StaticResource DetailLabel}"/>
                                     <TextBlock x:Name="AccountPrincipalName" Grid.Row="1" Grid.Column="1" Text="—" Style="{StaticResource DetailValue}"/>
                                     <TextBlock Grid.Row="2" Text="Controller" Style="{StaticResource DetailLabel}"/>
                                     <TextBlock x:Name="AccountController" Grid.Row="2" Grid.Column="1" Text="—" Style="{StaticResource DetailValue}"/>
-                                    <TextBlock Grid.Row="3" Text="Password set" Style="{StaticResource DetailLabel}"/>
+                                    <TextBlock Grid.Row="3" Text="Password Set" Style="{StaticResource DetailLabel}"/>
                                     <TextBlock x:Name="AccountLastSet" Grid.Row="3" Grid.Column="1" Text="—" Style="{StaticResource DetailValue}"/>
                                     <TextBlock Grid.Row="4" Text="Expires" Style="{StaticResource DetailLabel}"/>
                                     <TextBlock x:Name="AccountExpiry" Grid.Row="4" Grid.Column="1" Text="—" Style="{StaticResource DetailValue}" FontWeight="SemiBold"/>
@@ -211,19 +211,19 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <StackPanel>
-                                            <TextBlock Text="New password" Style="{StaticResource Label}"/>
-                                            <PasswordBox x:Name="NewPassword" PasswordChanged="Password_Changed" AutomationProperties.Name="New password"/>
+                                            <TextBlock Text="New Password" Style="{StaticResource Label}"/>
+                                            <PasswordBox x:Name="NewPassword" PasswordChanged="Password_Changed" AutomationProperties.Name="New Password"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="2">
-                                            <TextBlock Text="Confirm password" Style="{StaticResource Label}"/>
-                                            <PasswordBox x:Name="ConfirmPassword" PasswordChanged="Password_Changed" AutomationProperties.Name="Confirm new password"/>
+                                            <TextBlock Text="Confirm Password" Style="{StaticResource Label}"/>
+                                            <PasswordBox x:Name="ConfirmPassword" PasswordChanged="Password_Changed" AutomationProperties.Name="Confirm New Password"/>
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock x:Name="PasswordMatchHint" Text="Enter and confirm a new password." Style="{StaticResource Hint}" Margin="0,7,0,0"/>
                                     <Grid Margin="0,10,0,0">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <TextBlock Text="Your domain password policy applies." Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                        <Button x:Name="ChangePasswordButton" Grid.Column="1" Content="Change password"
+                                        <Button x:Name="ChangePasswordButton" Grid.Column="1" Content="Change Password"
                                                 Style="{StaticResource PrimaryButton}" Click="ChangePasswordButton_Click"/>
                                     </Grid>
                                 </StackPanel>
@@ -247,7 +247,7 @@
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <TextBlock Text="No credentials are sent. Open ports do not confirm sign-in or password-change permissions."
                                                Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,18,0"/>
-                                    <Button x:Name="NetworkButton" Grid.Column="1" Content="Check network" Style="{StaticResource PrimaryButton}" Click="NetworkButton_Click"/>
+                                    <Button x:Name="NetworkButton" Grid.Column="1" Content="Check Network" Style="{StaticResource PrimaryButton}" Click="NetworkButton_Click"/>
                                 </Grid>
                             </StackPanel>
                         </Grid>
@@ -260,8 +260,8 @@
                 <Grid Grid.Row="1" Margin="0,7,0,0">
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="8"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <TextBlock x:Name="ActivityText" Text="Ready · no automatic retries" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                    <Button x:Name="ClearButton" Grid.Column="1" Content="Clear passwords" Style="{StaticResource SecondaryButton}" Click="ClearButton_Click"/>
-                    <Button x:Name="CopyReportButton" Grid.Column="3" Content="Copy report" Style="{StaticResource SecondaryButton}" IsEnabled="False" Click="CopyReportButton_Click"/>
+                    <Button x:Name="ClearButton" Grid.Column="1" Content="Clear Passwords" Style="{StaticResource SecondaryButton}" Click="ClearButton_Click"/>
+                    <Button x:Name="CopyReportButton" Grid.Column="3" Content="Copy Report" Style="{StaticResource SecondaryButton}" IsEnabled="False" Click="CopyReportButton_Click"/>
                 </Grid>
             </Grid>
         </Grid>
