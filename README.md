@@ -113,6 +113,13 @@ The suite uses local fakes; it does not authenticate against AD or change a doma
 
 Real-domain acceptance requires a dedicated test account to verify forced-change, expiry, policy rejection and successful password-change scenarios in your own network.
 
+## Manual verification record
+
+On 2026-12-08, the maintainer confirmed successful manual verification of source revision [`175a7f2`](https://github.com/Nevod-g/ADAccess/commit/175a7f20a183b3a6aa4b220236dc0bb0cbb68cb2) in a real Active Directory environment:
+
+- **Check Access** accepted the credentials with both the NetBIOS domain name `IPG-DOMAIN` and the DNS domain name `ipgphotonics.com`.
+- **Change Password** completed successfully.
+
 ## Icon assets
 
 - [512 × 512 PNG](ADAccess/Assets/AppIcon.png), with transparency, retained as a source asset.
