@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -48,6 +49,16 @@ internal static class Program
             Equal(CredentialStatus.Error, DirectoryErrorMapper.FromDirectoryError(unchecked((int)0x8009030c), "data ffffffffffffffffff,").Status);
             Equal(CredentialStatus.MustChangePassword, DirectoryErrorMapper.FromDirectoryError(unchecked((int)0x80070773), null).Status);
             Equal(CredentialStatus.ServerUnavailable, DirectoryErrorMapper.FromDirectoryError(unchecked((int)0x8007203a), null).Status);
+        });
+        Test("Suggested domain preserves the original DNS-first startup defaults", () =>
+        {
+            Equal("example.invalid", DomainSuggestion.Choose("CORPORATE", "LAPTOP", "example.invalid"));
+            Equal("CORPORATE", DomainSuggestion.Choose(" CORPORATE ", "LAPTOP", ""));
+            Equal("example.invalid", DomainSuggestion.Choose("laptop", "LAPTOP", "example.invalid"));
+            Equal("example.invalid", DomainSuggestion.Choose("", "LAPTOP", " example.invalid "));
+            Equal("", DomainSuggestion.Choose("laptop", "LAPTOP", ""));
+            Equal("", DomainSuggestion.Choose("LAPTOP", "LAPTOP", ""));
+            Equal("", DomainSuggestion.Choose(" ", "LAPTOP", " "));
         });
         Test("Target and identity validation prevent ambiguous account changes", () =>
         {
@@ -97,16 +108,172 @@ internal static class Program
                 True(!DirectoryErrorMapper.FromPasswordChangeStatus(code).Success);
             True(DirectoryErrorMapper.FromPasswordChangeStatus(2245).Title.Contains("policy"));
         });
-        Test("Temporary password opens the change form without changing anything", () =>
+        Test("Temporary password reports the required change on the current tab", () =>
         {
             var service = new FakeDirectoryService { CredentialResult = MustChange() };
             var window = CreateWindow(service);
             Click(window, "CheckButton");
-            Equal(Visibility.Visible, Find<StackPanel>(window, "PasswordChangePanel").Visibility);
+            Equal(Visibility.Collapsed, Find<StackPanel>(window, "PasswordChangePanel").Visibility);
             True(Find<TextBlock>(window, "StatusTitle").Text.Contains("required"));
             Equal(1, service.CheckCalls);
             Equal(0, service.ChangeCalls);
             True(Find<Button>(window, "CheckButton").IsEnabled);
+            window.Close();
+        });
+        Test("Credential checks submit the selected domain and unchanged password characters", () =>
+        {
+            var service = new FakeDirectoryService();
+            var window = CreateWindow(service);
+            Find<ComboBox>(window, "DomainName").Text = "CORPORATE";
+            const string password = " test secret Ж \t";
+            Find<PasswordBox>(window, "CurrentPassword").Password = password;
+            Click(window, "CheckButton");
+            Equal(1, service.CheckCalls);
+            Equal("test.user", service.LastCheckSettings!.UserName);
+            Equal("CORPORATE", service.LastCheckSettings.Target);
+            Equal(password, service.LastCheckPassword);
+            window.Close();
+        });
+        Test("Enter in Password clicks Check Access with the entered credentials", () =>
+        {
+            var service = new FakeDirectoryService();
+            var window = CreateWindow(service);
+            ShowOffscreen(window);
+            Equal("Password", System.Windows.Automation.AutomationProperties.GetName(Find<PasswordBox>(window, "CurrentPassword")));
+            var clicks = 0;
+            Find<Button>(window, "CheckButton").Click += (_, _) => clicks++;
+            Click(window, "ChangeNavigation");
+
+            True(PressKey(window, "CurrentPassword", Key.Enter).Handled);
+
+            Equal(1, clicks);
+            Equal(1, service.CheckCalls);
+            Equal(0, service.ChangeCalls);
+            Equal(Settings(), service.LastCheckSettings);
+            Equal("old test secret", service.LastCheckPassword);
+            Equal(Visibility.Visible, Find<StackPanel>(window, "PasswordChangePanel").Visibility);
+            PressKey(window, "CurrentPassword", Key.A);
+            Equal(1, clicks);
+            window.Close();
+        });
+        Test("Revealing and hiding Password preserves edits and supports Enter", () =>
+        {
+            var service = new FakeDirectoryService();
+            var window = CreateWindow(service);
+            ShowOffscreen(window);
+            var toggle = Find<System.Windows.Controls.Primitives.ToggleButton>(window, "RevealPassword");
+            var editor = Find<TextBox>(window, "VisiblePassword");
+            Equal(Visibility.Collapsed, editor.Visibility);
+            toggle.IsChecked = true;
+            Equal("old test secret", editor.Text);
+            editor.Text = " edited secret ";
+            PressKey(window, "VisiblePassword", Key.Enter);
+            Equal(1, service.CheckCalls);
+            Equal(editor.Text, service.LastCheckPassword);
+            toggle.IsChecked = false;
+            Equal("", editor.Text);
+            Equal(" edited secret ", Find<PasswordBox>(window, "CurrentPassword").Password);
+            toggle.IsChecked = true;
+            Click(window, "ClearButton");
+            Equal("", editor.Text);
+            Equal(Visibility.Collapsed, editor.Visibility);
+            window.Close();
+        });
+        Test("Log shows live diagnostics, masks the password and clears on the next check", () =>
+        {
+            var pending = new TaskCompletionSource<CredentialResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var service = new FakeDirectoryService { PendingCheck = pending.Task, DiagnosticLine = "LDAP diagnostic 52e: old test secret" };
+            var logPath = Path.GetTempFileName();
+            var window = CreateWindow(service, logPath);
+            Click(window, "LogNavigation");
+            Click(window, "CheckButton");
+            var log = Find<TextBox>(window, "CheckLog");
+            Equal(Visibility.Visible, Find<DockPanel>(window, "LogPanel").Visibility);
+            True(log.Text.Contains("LDAP diagnostic 52e: [redacted]"));
+            True(!log.Text.Contains("old test secret"));
+            Equal(log.Text, File.ReadAllText(logPath));
+            pending.SetResult(Success());
+            PumpUntil(() => Find<Button>(window, "CheckButton").IsEnabled);
+            Click(window, "LogNavigation");
+            True(log.Text.Contains("LDAP bind OK"));
+            Find<PasswordBox>(window, "CurrentPassword").Clear();
+            Click(window, "CheckButton");
+            True(!log.Text.Contains("52e"));
+            True(log.Text.Contains("Enter the current or temporary password"));
+            Equal(log.Text, File.ReadAllText(logPath));
+            window.Close();
+            File.Delete(logPath);
+        });
+        Test("Password change diagnostics preserve the access log and omit all password values", () =>
+        {
+            var checkPath = Path.GetTempFileName();
+            var changePath = Path.GetTempFileName();
+            try
+            {
+                var service = new FakeDirectoryService { ChangeResult = DirectoryErrorMapper.FromPasswordChangeStatus(2245) };
+                var window = CreateWindow(service, checkPath, changeLogPath: changePath);
+                Click(window, "CheckButton");
+                var checkLog = File.ReadAllText(checkPath);
+                Find<PasswordBox>(window, "NewPassword").Password = "new test secret";
+                Find<PasswordBox>(window, "ConfirmPassword").Password = "confirmation test secret";
+                Click(window, "ChangePasswordButton");
+                var invalid = File.ReadAllText(changePath);
+                True(invalid.Contains("Change Password started.") && !invalid.Contains("NetUserChangePassword"));
+                True(!invalid.Contains("confirmation test secret"));
+                Find<PasswordBox>(window, "ConfirmPassword").Password = "new test secret";
+                Click(window, "ChangePasswordButton");
+                var log = File.ReadAllText(changePath);
+                Equal(Find<TextBox>(window, "CheckLog").Text, log);
+                True(log.Contains("target=example.invalid, username=test.user") && log.Contains("NET_API_STATUS 2245"));
+                True(!log.Contains("old test secret") && !log.Contains("new test secret"));
+                Equal(checkLog, File.ReadAllText(checkPath));
+                Equal(1, service.ChangeCalls);
+                window.Close();
+            }
+            finally
+            {
+                File.Delete(checkPath);
+                File.Delete(changePath);
+            }
+        });
+        Test("Enter in Password uses Check Access input validation", () =>
+        {
+            var service = new FakeDirectoryService();
+            var window = CreateWindow(service);
+            ShowOffscreen(window);
+            Find<PasswordBox>(window, "CurrentPassword").Clear();
+            True(PressKey(window, "CurrentPassword", Key.Enter).Handled);
+            Equal(0, service.CheckCalls);
+            Equal("Check your input", Find<TextBlock>(window, "StatusTitle").Text);
+            window.Close();
+        });
+        Test("Enter in Password cannot resubmit a pending credential check", () =>
+        {
+            var pending = new TaskCompletionSource<CredentialResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var service = new FakeDirectoryService { PendingCheck = pending.Task };
+            var window = CreateWindow(service);
+            ShowOffscreen(window);
+            var clicks = 0;
+            Find<Button>(window, "CheckButton").Click += (_, _) => clicks++;
+            PressKey(window, "CurrentPassword", Key.Enter);
+            True(!Find<Button>(window, "CheckButton").IsEnabled);
+            PressKey(window, "CurrentPassword", Key.Enter);
+            Equal(1, clicks);
+            Equal(1, service.CheckCalls);
+            pending.SetResult(Success());
+            PumpUntil(() => Find<Button>(window, "CheckButton").IsEnabled);
+            window.Close();
+        });
+        Test("Enter in the new-password fields does not check credentials", () =>
+        {
+            var service = new FakeDirectoryService();
+            var window = CreateWindow(service);
+            ShowOffscreen(window);
+            Click(window, "ChangeNavigation");
+            PressKey(window, "NewPassword", Key.Enter);
+            PressKey(window, "ConfirmPassword", Key.Enter);
+            Equal(0, service.CheckCalls);
+            Equal(0, service.ChangeCalls);
             window.Close();
         });
         Test("Invalid confirmation cannot trigger a password change", () =>
@@ -119,14 +286,14 @@ internal static class Program
             Equal(0, service.ChangeCalls);
             window.Close();
         });
-        Test("Expired passwords open the form while disabled accounts do not", () =>
+        Test("Expired and disabled accounts preserve the selected tab", () =>
         {
             foreach (var code in new[] { "532", "533" })
             {
                 var service = new FakeDirectoryService { CredentialResult = DirectoryErrorMapper.FromDirectoryError(unchecked((int)0x8007052e), $"data {code},") };
                 var window = CreateWindow(service);
                 Click(window, "CheckButton");
-                Equal(code == "532" ? Visibility.Visible : Visibility.Collapsed,
+                Equal(Visibility.Collapsed,
                     Find<StackPanel>(window, "PasswordChangePanel").Visibility);
                 Equal(0, service.ChangeCalls);
                 window.Close();
@@ -182,20 +349,204 @@ internal static class Program
             Equal(1, service.CheckCalls);
             pending.SetResult(MustChange());
             PumpUntil(() => Find<Button>(window, "CheckButton").IsEnabled);
-            Equal(Visibility.Visible, Find<StackPanel>(window, "PasswordChangePanel").Visibility);
+            Equal(Visibility.Collapsed, Find<StackPanel>(window, "PasswordChangePanel").Visibility);
             window.Close();
         });
-        Test("Changing identity clears secrets and stale account data", () =>
+        Test("Editing connection details preserves passwords and clears stale account data", () =>
         {
-            var service = new FakeDirectoryService { CredentialResult = Success() };
+            foreach (var (field, value) in new[]
+            {
+                ("UserName", "other.user"),
+                ("DomainName", "other.invalid"),
+                ("ServerName", "dc01.example.invalid")
+            })
+            {
+                var service = new FakeDirectoryService { CredentialResult = Success() };
+                var window = CreateWindow(service);
+                Find<PasswordBox>(window, "NewPassword").Password = "new test secret";
+                Find<PasswordBox>(window, "ConfirmPassword").Password = "new test secret";
+                Click(window, "CheckButton");
+                Equal("Test User", Find<TextBlock>(window, "AccountDisplayName").Text);
+                True(Find<Button>(window, "CopyReportButton").IsEnabled);
+
+                Find<ComboBox>(window, field).Text = value;
+
+                Equal("old test secret", Find<PasswordBox>(window, "CurrentPassword").Password);
+                Equal("new test secret", Find<PasswordBox>(window, "NewPassword").Password);
+                Equal("new test secret", Find<PasswordBox>(window, "ConfirmPassword").Password);
+                Equal("—", Find<TextBlock>(window, "AccountDisplayName").Text);
+                Equal("Ready to check", Find<TextBlock>(window, "StatusTitle").Text);
+                True(!Find<Button>(window, "CopyReportButton").IsEnabled);
+                Equal(1, service.CheckCalls);
+
+                Click(window, "CheckButton");
+                Equal(2, service.CheckCalls);
+                Equal(new ConnectionSettings(
+                    Find<ComboBox>(window, "DomainName").Text,
+                    Find<ComboBox>(window, "UserName").Text,
+                    Find<ComboBox>(window, "ServerName").Text), service.LastCheckSettings);
+                Equal("old test secret", service.LastCheckPassword);
+                window.Close();
+            }
+        });
+        Test("Successful checks remember responding controllers by domain across sessions", () =>
+        {
+            var path = Path.GetTempFileName();
+            try
+            {
+                var service = new FakeDirectoryService();
+                var window = CreateWindow(service, controllerHistoryPath: path);
+                var servers = Find<ComboBox>(window, "ServerName");
+                var success = Success();
+                service.CredentialResult = MustChange();
+                Click(window, "CheckButton");
+                Equal(0, servers.Items.Count);
+                foreach (var host in new[] { "Unknown", "dc01.example.invalid", "DC01.example.invalid", "dc02.example.invalid" })
+                {
+                    service.CredentialResult = success with { Account = success.Account! with { DomainController = host } };
+                    Click(window, "CheckButton");
+                }
+                Equal(2, servers.Items.Count);
+                Equal("", servers.Text);
+                window.Close();
+                var next = CreateWindow(service, controllerHistoryPath: path);
+                servers = Find<ComboBox>(next, "ServerName");
+                Equal(2, servers.Items.Count);
+                servers.SelectedItem = "dc02.example.invalid";
+                Click(next, "CheckButton");
+                Equal("dc02.example.invalid", service.LastCheckSettings!.Target);
+                Find<ComboBox>(next, "DomainName").Text = "other.invalid";
+                Equal(0, servers.Items.Count);
+                Equal("", servers.Text);
+                next.Close();
+            }
+            finally { File.Delete(path); }
+        });
+        Test("Domain history restores distinct submitted domains across sessions", () =>
+        {
+            var path = Path.GetTempFileName();
+            try
+            {
+                var window = CreateWindow(new FakeDirectoryService(), domainHistoryPath: path);
+                var domains = Find<ComboBox>(window, "DomainName");
+                foreach (var name in new[] { "example.invalid", "EXAMPLE.INVALID", "EXAMPLE" })
+                {
+                    domains.Text = name;
+                    Click(window, "CheckButton");
+                }
+                domains.Text = "unfinished";
+                window.Close();
+                var service = new FakeDirectoryService();
+                var next = CreateWindow(service, domainHistoryPath: path);
+                domains = Find<ComboBox>(next, "DomainName");
+                Equal(2, domains.Items.Count);
+                domains.SelectedItem = "EXAMPLE";
+                Equal(0, service.CheckCalls);
+                Click(next, "CheckButton");
+                Equal("EXAMPLE", service.LastCheckSettings!.Target);
+                Equal("old test secret", service.LastCheckPassword);
+                next.Close();
+            }
+            finally { File.Delete(path); }
+        });
+        Test("Username history remembers completed entries without partial values or duplicates", () =>
+        {
+            var service = new FakeDirectoryService();
             var window = CreateWindow(service);
+            ShowOffscreen(window);
+            var usernames = Find<ComboBox>(window, "UserName");
+            var input = (TextBox)usernames.Template.FindName("PART_EditableTextBox", usernames);
+            True(usernames.IsEditable);
+            Equal(256, input.MaxLength);
+            var initialCount = usernames.Items.Count;
+
+            input.Text = "f";
+            input.Text = "first.user";
+            Equal(initialCount, usernames.Items.Count);
+            LeaveUsername(window);
+            Equal("first.user", ((AccountHistoryEntry)usernames.Items[0]).Username);
+            Equal(initialCount + 1, usernames.Items.Count);
+
+            input.Text = " second.user ";
+            usernames.IsDropDownOpen = true;
+            True(usernames.IsDropDownOpen);
+            Equal("second.user", ((AccountHistoryEntry)usernames.Items[0]).Username);
+            Equal(" second.user ", usernames.Text);
+            usernames.IsDropDownOpen = false;
+            input.Text = " FIRST.USER ";
+            LeaveUsername(window);
+            input.Text = " ";
+            LeaveUsername(window);
+            Equal(initialCount + 2, usernames.Items.Count);
+            Equal(0, service.CheckCalls);
+            Equal(0, service.ChangeCalls);
+            Equal("old test secret", Find<PasswordBox>(window, "CurrentPassword").Password);
+            window.Close();
+        });
+        Test("Username history includes failed credential checks and password changes", () =>
+        {
+            foreach (var button in new[] { "CheckButton", "ChangePasswordButton" })
+            {
+                var service = new FakeDirectoryService
+                {
+                    CredentialResult = DirectoryErrorMapper.FromDirectoryError(unchecked((int)0x8007052e), "data 52e,"),
+                    ChangeResult = DirectoryErrorMapper.FromPasswordChangeStatus(2245)
+                };
+                var window = CreateWindow(service);
+                var usernames = Find<ComboBox>(window, "UserName");
+                usernames.Text = "submitted.user";
+                Find<PasswordBox>(window, "NewPassword").Password = "new test secret";
+                Find<PasswordBox>(window, "ConfirmPassword").Password = "new test secret";
+                Click(window, button);
+                Equal(1, service.CheckCalls + service.ChangeCalls);
+                Equal("submitted.user", ((AccountHistoryEntry)usernames.Items[0]).Username);
+                Click(window, "ClearButton");
+                True(usernames.Items.Contains(new AccountHistoryEntry("example.invalid", "submitted.user")));
+                Equal("", Find<PasswordBox>(window, "CurrentPassword").Password);
+                window.Close();
+            }
+        });
+        Test("Saved domain and username pairs survive reopening and preserve entered passwords", () =>
+        {
+            var service = new FakeDirectoryService();
+            var path = Path.GetTempFileName();
+            var window = CreateWindow(service, historyPath: path);
+            var usernames = Find<ComboBox>(window, "UserName");
+            usernames.Text = "session.first.user";
             Click(window, "CheckButton");
-            Equal("Test User", Find<TextBlock>(window, "AccountDisplayName").Text);
-            Find<TextBox>(window, "UserName").Text = "other.user";
-            Equal("", Find<PasswordBox>(window, "CurrentPassword").Password);
+            usernames.Text = "session.second.user";
+            Click(window, "CheckButton");
+            Find<PasswordBox>(window, "NewPassword").Password = "new test secret";
+            Find<PasswordBox>(window, "ConfirmPassword").Password = "new test secret";
+            True(Find<Button>(window, "CopyReportButton").IsEnabled);
+
+            usernames.SelectedItem = new AccountHistoryEntry("example.invalid", "session.first.user");
+
+            Equal("session.first.user", usernames.Text);
+            Equal("old test secret", Find<PasswordBox>(window, "CurrentPassword").Password);
+            Equal("new test secret", Find<PasswordBox>(window, "NewPassword").Password);
+            Equal("new test secret", Find<PasswordBox>(window, "ConfirmPassword").Password);
             Equal("—", Find<TextBlock>(window, "AccountDisplayName").Text);
             True(!Find<Button>(window, "CopyReportButton").IsEnabled);
+            Equal(2, service.CheckCalls);
+            Click(window, "CheckButton");
+            Equal("session.first.user", service.LastCheckSettings!.UserName);
+            Equal("old test secret", service.LastCheckPassword);
             window.Close();
+
+            var nextSession = CreateWindow(new FakeDirectoryService(), historyPath: path);
+            var saved = Find<ComboBox>(nextSession, "UserName");
+            True(saved.Items.Contains(new AccountHistoryEntry("example.invalid", "session.second.user")));
+            Find<ComboBox>(nextSession, "DomainName").Text = "other.invalid";
+            saved.Text = "session.first.user";
+            Click(nextSession, "CheckButton");
+            True(saved.Items.Contains(new AccountHistoryEntry("other.invalid", "session.first.user")));
+            saved.SelectedItem = new AccountHistoryEntry("example.invalid", "session.first.user");
+            Equal("example.invalid", Find<ComboBox>(nextSession, "DomainName").Text);
+            Equal("session.first.user", saved.Text);
+            nextSession.Close();
+            True(!File.ReadAllText(path).Contains("test secret"));
+            File.Delete(path);
         });
         Test("Diagnostic report contains result codes and no password values", () =>
         {
@@ -203,6 +554,7 @@ internal static class Program
                 DiagnosticReport.ForPasswordChange(Settings(), DirectoryErrorMapper.FromPasswordChangeStatus(0));
             True(report.Contains("773"));
             True(report.Contains("example.invalid"));
+            True(report.Contains("Username: test.user"));
             True(!report.Contains("old test secret") && !report.Contains("new test secret"));
         });
         Test("Editing the current password invalidates the previous result", () =>
@@ -242,11 +594,14 @@ internal static class Program
         "The domain controller accepted the username and password.", "LDAP bind OK",
         new AccountDetails("Test User", "test.user@example.invalid", "dc01.example.invalid", DateTimeOffset.Now.AddDays(-25), DateTimeOffset.Now.AddDays(5), false));
 
-    private static MainWindow CreateWindow(FakeDirectoryService service)
+    private static MainWindow CreateWindow(FakeDirectoryService service, string? logPath = null, string? historyPath = null, string? changeLogPath = null, string? domainHistoryPath = null, string? controllerHistoryPath = null)
     {
-        var window = new MainWindow(service);
-        Find<TextBox>(window, "DomainName").Text = "example.invalid";
-        Find<TextBox>(window, "UserName").Text = "test.user";
+        var window = new MainWindow(service, logPath, historyPath, changeLogPath, domainHistoryPath, controllerHistoryPath);
+        Find<ComboBox>(window, "ServerName").ApplyTemplate();
+        Find<ComboBox>(window, "UserName").ApplyTemplate();
+        Find<ComboBox>(window, "DomainName").ApplyTemplate();
+        Find<ComboBox>(window, "DomainName").Text = "example.invalid";
+        Find<ComboBox>(window, "UserName").Text = "test.user";
         Find<PasswordBox>(window, "CurrentPassword").Password = "old test secret";
         return window;
     }
@@ -256,20 +611,17 @@ internal static class Program
         Directory.CreateDirectory(directory);
         var service = new FakeDirectoryService { CredentialResult = MustChange() };
         var window = CreateWindow(service);
-        window.WindowStartupLocation = WindowStartupLocation.Manual;
-        window.Left = -30000;
-        window.Top = -30000;
-        window.ShowInTaskbar = false;
-        window.ShowActivated = false;
-        window.Show();
+        ShowOffscreen(window);
         Find<PasswordBox>(window, "CurrentPassword").Clear();
         Render(window, Path.Combine(directory, "01-start.png"), 884, 541);
         Find<PasswordBox>(window, "CurrentPassword").Password = "old test secret";
         Click(window, "CheckButton");
+        Click(window, "ChangeNavigation");
         Render(window, Path.Combine(directory, "02-temporary-password.png"), 884, 541);
         Render(window, Path.Combine(directory, "03-minimum-size.png"), 784, 501);
         service.CredentialResult = Success();
         Click(window, "CheckButton");
+        Click(window, "CheckNavigation");
         Render(window, Path.Combine(directory, "04-success.png"), 884, 541);
         Click(window, "NetworkNavigation");
         Click(window, "NetworkButton");
@@ -301,6 +653,30 @@ internal static class Program
 
     private static T Find<T>(MainWindow window, string name) where T : class =>
         window.FindName(name) as T ?? throw new InvalidOperationException($"Control not found: {name}");
+
+    private static void ShowOffscreen(MainWindow window)
+    {
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -30000;
+        window.Top = -30000;
+        window.ShowInTaskbar = false;
+        window.ShowActivated = false;
+        window.Show();
+    }
+
+    private static void LeaveUsername(MainWindow window) =>
+        Find<ComboBox>(window, "UserName").RaiseEvent(new KeyboardFocusChangedEventArgs(
+            Keyboard.PrimaryDevice, Environment.TickCount, Find<ComboBox>(window, "UserName"),
+            Find<PasswordBox>(window, "CurrentPassword")) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+
+    private static KeyEventArgs PressKey(MainWindow window, string control, Key key)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), Environment.TickCount, key)
+            { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        Find<UIElement>(window, control).RaiseEvent(args);
+        return args;
+    }
+
     private static void Click(MainWindow window, string name) =>
         Find<System.Windows.Controls.Primitives.ButtonBase>(window, name).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
@@ -342,9 +718,15 @@ internal static class Program
         public PasswordChangeResult ChangeResult = DirectoryErrorMapper.FromPasswordChangeStatus(0);
         public Exception? CheckException;
         public Task<CredentialResult>? PendingCheck;
-        public Task<CredentialResult> CheckCredentialsAsync(ConnectionSettings settings, string password)
+        public string? DiagnosticLine;
+        public ConnectionSettings? LastCheckSettings;
+        public string? LastCheckPassword;
+        public Task<CredentialResult> CheckCredentialsAsync(ConnectionSettings settings, string password, Action<string>? log = null)
         {
             CheckCalls++;
+            if (DiagnosticLine != null) log?.Invoke(DiagnosticLine);
+            LastCheckSettings = settings;
+            LastCheckPassword = password;
             return PendingCheck ?? (CheckException == null ? Task.FromResult(CredentialResult) : Task.FromException<CredentialResult>(CheckException));
         }
         public Task<PasswordChangeResult> ChangePasswordAsync(ConnectionSettings settings, string currentPassword, string newPassword)

@@ -5,7 +5,7 @@ namespace ADAccess.Models;
 public sealed record ConnectionSettings(string Domain, string UserName, string Server = "")
 {
     public string Target => string.IsNullOrWhiteSpace(Server) ? Domain : Server;
-    public string QualifiedUserName => $"{Domain}\\{UserName}";
+
 }
 
 public enum CredentialStatus

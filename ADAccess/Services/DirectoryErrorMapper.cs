@@ -17,9 +17,9 @@ public static class DirectoryErrorMapper
         var (status, title, message) = code switch
         {
             1907 => (CredentialStatus.MustChangePassword, "Password change required",
-                "Your account requires a new password before sign-in. Replace the current or temporary password below."),
+                "Your account requires a new password before sign-in. Open the Change Password tab."),
             1330 => (CredentialStatus.PasswordExpired, "Password expired",
-                "This password can no longer be used to sign in. Use it to choose a new password below."),
+                "This password can no longer be used to sign in. Open the Change Password tab."),
             1326 or 86 => (CredentialStatus.InvalidCredentials, "Credentials not accepted",
                 "Check the domain, short username and keyboard layout. No automatic retry will be made."),
             1317 or 2221 => (CredentialStatus.UserNotFound, "User not found",

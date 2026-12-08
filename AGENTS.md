@@ -5,6 +5,12 @@
 - Use English for source code, UI text, project metadata, repository descriptions and the main README.
 - Russian documentation belongs in `README.ru.md`.
 
+## Git
+
+- Agents may create commits in this repository (Nevod-g/ADAccess).
+- Write commit messages in English.
+- Use Git for read-only inspection unless the user explicitly authorizes another action.
+
 ## UI Text
 
 **Title Case is the canonical style for short UI control labels.**

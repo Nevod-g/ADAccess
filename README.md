@@ -46,18 +46,22 @@ The solution, main assembly and root namespace are named `ADAccess`. The product
 
 ## Check credentials
 
+Each **Check Access** replaces the local diagnostic log at `%LOCALAPPDATA%\ADAccess\Logs\check-access.log`. The file mirrors the **Log** tab and remains available after closing the app. It includes workstation, build, timestamps with UTC offset, LDAP diagnostics and any returned account details. **Clear Log** clears both copies.
+
 1. Enter the DNS or NetBIOS domain name.
 2. Enter the **short AD username (sAMAccountName)**, such as `j.smith`.
-3. Enter the current or temporary password.
-4. Select **Check Access**.
+3. Enter the current or temporary password in **Password**.
+4. Select **Check Access** or press Enter in **Password**.
+
+**Username** is an editable drop-down list. Completed entries are remembered when you leave the field, open the list or submit a credential check or password change, even if the request does not succeed. Each username and domain pair is saved in the Windows user profile for future sessions. Selecting an entry fills both fields. Pairs are compared without regard to case. Selecting or editing a username preserves the entered passwords and resets previous results.
 
 Enter the domain separately. Email/UPN and `DOMAIN\user` are not supported as input usernames; the application never guesses sAMAccountName from an email address. The UPN returned by AD is shown in account details.
 
-A domain detected from the current PC is only a suggestion. Verify it before checking credentials. To target a specific controller, expand **Domain Controller** and enter its hostname without a URL, path or port. The controller must belong to the selected domain.
+The default domain comes from the PC's DNS settings. If it is empty, the current Windows sign-in domain is used unless the account is local. **Username** starts with the current Windows username; **Password** and **Domain Controller** start empty. Verify the suggested domain before checking credentials. To target a specific controller, expand **Domain Controller** and enter its hostname without a URL, path or port. The controller must belong to the selected domain. Diagnostic reports include the entered username and target, without passwords.
 
 ## Change a password
 
-When AD reports that a password must change or has expired, the **Change Password** tab opens automatically. Enter and confirm a new password, then select **Change Password**.
+When AD reports that a password must change or has expired, open the **Change Password** tab. Enter and confirm a new password, then select **Change Password**.
 
 The tab is also available manually. A successful preliminary credential check is not required: an expired password may be rejected for sign-in but still be valid for changing the password.
 
@@ -82,7 +86,7 @@ If AD does not provide a specific subcode, the application shows a known Windows
 
 ## Connections and privacy
 
-- Credential checks use ADSI with `Secure | Signing | Sealing`: Windows authentication with signing and SASL encryption, without a simple LDAP bind.
+- Credential checks use the same ADSI bind as ADB: the selected LDAP target, the short username and the default DirectoryEntry authentication options.
 - Password changes use Windows `NetUserChangePassword`, without a preliminary LDAP bind. The account needs the right to change its own password and access to the controller's Windows services.
 - Network diagnostics check DNS, TCP 389 (LDAP) and TCP 445 (SMB). Open ports do not prove that all required SMB/RPC operations or permissions are available. Specify a controller for a targeted check.
 - Missing optional account attributes do not invalidate an accepted password. An unknown expiry date is shown as unknown, not as a non-expiring password.
@@ -105,7 +109,7 @@ To also render the main UI states at the default and minimum window sizes:
 dotnet run --project .\ADAccess.Tests\ADAccess.Tests.csproj -c Release -- --render .\artifacts\ui
 ```
 
-The suite uses local fakes; it does not authenticate against AD or change a domain password. It covers diagnostic codes, validation, policy errors, LDAP escaping, FILETIME sentinels, single-call password changes, required-change navigation, secret clearing, exception recovery and duplicate-submission prevention.
+The suite uses local fakes; it does not authenticate against AD or change a domain password. It covers diagnostic codes, validation, policy errors, LDAP escaping, FILETIME sentinels, single-call password changes, tab selection during checks, secret clearing, exception recovery and duplicate-submission prevention.
 
 Real-domain acceptance requires a dedicated test account to verify forced-change, expiry, policy rejection and successful password-change scenarios in your own network.
 

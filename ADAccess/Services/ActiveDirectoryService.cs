@@ -29,32 +29,34 @@ public sealed class WindowsPasswordChangeApi : IPasswordChangeApi
 
 public sealed class ActiveDirectoryService : IDirectoryService
 {
-    private const AuthenticationTypes BindingOptions = AuthenticationTypes.Secure | AuthenticationTypes.Signing | AuthenticationTypes.Sealing;
     private readonly IPasswordChangeApi _passwordApi;
 
     public ActiveDirectoryService() : this(new WindowsPasswordChangeApi()) { }
     public ActiveDirectoryService(IPasswordChangeApi passwordApi) => _passwordApi = passwordApi;
 
-    public Task<CredentialResult> CheckCredentialsAsync(ConnectionSettings settings, string password) => Task.Run(() =>
+    public Task<CredentialResult> CheckCredentialsAsync(ConnectionSettings settings, string password, Action<string>? log = null) => Task.Run(() =>
     {
         var validation = InputValidator.ValidateCredentials(settings, password);
         if (validation != null) return new CredentialResult(CredentialStatus.Error, "Check your input", validation, "VALIDATION");
         try
         {
             // Construct, bind, query and dispose on the same worker thread (ADSI uses COM).
-            using var root = CreateEntry(settings, password, "RootDSE");
-            root.RefreshCache(new[] { "defaultNamingContext", "dnsHostName" });
-            var namingContext = root.Properties["defaultNamingContext"].Value as string;
-            var controller = root.Properties["dnsHostName"].Value as string ?? settings.Target;
-            AccountDetails? account = null;
+            using var root = new DirectoryEntry($"LDAP://{settings.Target}", settings.UserName, password);
+            log?.Invoke($"ADSI bind: {root.Path} ({root.AuthenticationType}) as {settings.UserName}");
+            _ = root.NativeObject;
+            log?.Invoke("LDAP bind OK");
+            var controller = "Unknown";
+            AccountDetails account;
             try
             {
-                if (!string.IsNullOrEmpty(namingContext))
-                    account = ReadAccount(settings, password, namingContext, controller);
+                controller = root.Options?.GetCurrentServerName() ?? "Unknown";
+                log?.Invoke($"Responding controller: {controller}");
+                account = ReadAccount(settings, root, controller, log);
             }
             catch (Exception ex) when (ex is COMException or InvalidOperationException or FormatException or OverflowException or ArgumentException)
             {
                 // An optional directory query must never turn an accepted password into a failed login.
+                LogDirectoryError(ex, log);
                 account = new AccountDetails("—", "—", controller, null, null, false,
                     "Credentials accepted; additional attributes are unavailable. Password expiry is unknown.");
             }
@@ -63,10 +65,12 @@ public sealed class ActiveDirectoryService : IDirectoryService
         }
         catch (DirectoryServicesCOMException ex)
         {
+            LogDirectoryError(ex, log);
             return DirectoryErrorMapper.FromDirectoryError(ex.ErrorCode, ex.ExtendedErrorMessage);
         }
         catch (COMException ex)
         {
+            LogDirectoryError(ex, log);
             return DirectoryErrorMapper.FromDirectoryError(ex.ErrorCode, null);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
@@ -108,12 +112,21 @@ public sealed class ActiveDirectoryService : IDirectoryService
     public static string EscapeLdapFilter(string value) => value.Replace("\\", "\\5c").Replace("*", "\\2a")
         .Replace("(", "\\28").Replace(")", "\\29").Replace("\0", "\\00");
 
-    private static DirectoryEntry CreateEntry(ConnectionSettings settings, string password, string suffix, string? host = null) =>
-        new($"LDAP://{host ?? settings.Target}/{suffix}", settings.QualifiedUserName, password, BindingOptions);
 
-    private static AccountDetails ReadAccount(ConnectionSettings settings, string password, string namingContext, string controller)
+    private static void LogDirectoryError(Exception ex, Action<string>? log)
     {
-        using var searchRoot = CreateEntry(settings, password, namingContext, controller);
+        log?.Invoke($"ADSI: {ex.GetType().Name}, HRESULT 0x{ex.HResult:X8}");
+        if (ex is COMException) log?.Invoke($"Windows: {ex.Message}");
+        if (ex is DirectoryServicesCOMException directory)
+        {
+            log?.Invoke($"ExtendedError: 0x{directory.ExtendedError:X8}");
+            if (!string.IsNullOrEmpty(directory.ExtendedErrorMessage))
+                log?.Invoke(directory.ExtendedErrorMessage);
+        }
+    }
+
+    private static AccountDetails ReadAccount(ConnectionSettings settings, DirectoryEntry searchRoot, string controller, Action<string>? log)
+    {
         using var search = new DirectorySearcher(searchRoot)
         {
             Filter = $"(&(objectCategory=person)(objectClass=user)(sAMAccountName={EscapeLdapFilter(settings.UserName)}))",
@@ -123,10 +136,16 @@ public sealed class ActiveDirectoryService : IDirectoryService
             ReferralChasing = ReferralChasingOption.None
         };
         search.PropertiesToLoad.AddRange(new[] { "displayName", "userPrincipalName", "pwdLastSet", "msDS-UserPasswordExpiryTimeComputed", "userAccountControl" });
+        log?.Invoke($"LDAP search: {searchRoot.Path} {search.Filter}");
         using var matches = search.FindAll();
+        log?.Invoke($"LDAP search entries: {matches.Count}");
         if (matches.Count != 1)
             return new AccountDetails("—", "—", controller, null, null, false, "Credentials accepted. Additional account details are unavailable.");
         var result = matches[0];
+        if (log != null)
+            foreach (var attribute in search.PropertiesToLoad.OfType<string>())
+                foreach (var value in result.Properties[attribute])
+                    log($"{attribute}={Convert.ToString(value, CultureInfo.InvariantCulture)}");
         var expiry = GetInteger(result, "msDS-UserPasswordExpiryTimeComputed");
         var flags = GetInteger(result, "userAccountControl") ?? 0;
         var neverExpires = (flags & 0x10000) != 0;

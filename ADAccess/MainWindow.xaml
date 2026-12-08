@@ -32,6 +32,7 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style TargetType="TextBox" BasedOn="{StaticResource InputBase}"/>
+        <Style TargetType="ComboBox" BasedOn="{StaticResource InputBase}"/>
         <Style TargetType="PasswordBox" BasedOn="{StaticResource InputBase}"/>
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Background" Value="#315FCE"/>
@@ -131,18 +132,52 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel>
                             <TextBlock Text="Domain" Style="{StaticResource Label}"/>
-                            <TextBox x:Name="DomainName" MaxLength="253" TextChanged="Identity_TextChanged"
-                                     AutomationProperties.Name="Domain" ToolTip="DNS or NetBIOS domain name. No LDAP:// prefix or port."/>
+                            <ComboBox x:Name="DomainName" IsEditable="True" IsTextSearchEnabled="False"
+                                      StaysOpenOnEdit="True" MaxDropDownHeight="200" Loaded="HostName_Loaded"
+                                      TextBoxBase.TextChanged="Identity_TextChanged" AutomationProperties.Name="Domain"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
                             <TextBlock Text="Username" Style="{StaticResource Label}"/>
-                            <TextBox x:Name="UserName" MaxLength="256" TextChanged="Identity_TextChanged"
-                                     AutomationProperties.Name="Username" ToolTip="Short AD username (sAMAccountName), without domain or email."/>
+                            <ComboBox x:Name="UserName" IsEditable="True" IsTextSearchEnabled="False"
+                                      StaysOpenOnEdit="True" MaxDropDownHeight="200"
+                                      TextBoxBase.TextChanged="Identity_TextChanged" Loaded="UserName_Loaded"
+                                      LostKeyboardFocus="UserName_LostKeyboardFocus" DropDownOpened="UserName_DropDownOpened"
+                                      AutomationProperties.Name="Username" TextSearch.TextPath="Username"
+                                      SelectionChanged="UserName_SelectionChanged"
+                                      ToolTip="Enter a short AD username or select a saved username and domain.">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock><Run Text="{Binding Username, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding Domain, Mode=OneWay}"/></TextBlock>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
                         </StackPanel>
                         <StackPanel Grid.Column="4">
-                            <TextBlock Text="Current Password" Style="{StaticResource Label}"/>
-                            <PasswordBox x:Name="CurrentPassword" PasswordChanged="Password_Changed"
-                                         AutomationProperties.Name="Current or Temporary Password" ToolTip="Current or temporary password. Passwords are never saved."/>
+                            <TextBlock Text="Password" Style="{StaticResource Label}"/>
+                            <Grid ToolTip="Current or temporary password. Press Enter to check access.">
+                                <PasswordBox x:Name="CurrentPassword" Padding="8,5,46,5" PasswordChanged="Password_Changed"
+                                             PreviewKeyDown="Password_PreviewKeyDown" AutomationProperties.Name="Password"/>
+                                <TextBox x:Name="VisiblePassword" Padding="8,5,46,5" Visibility="Collapsed" IsUndoEnabled="False"
+                                         SpellCheck.IsEnabled="False" TextChanged="VisiblePassword_TextChanged"
+                                         PreviewKeyDown="Password_PreviewKeyDown" AutomationProperties.Name="Password"/>
+                                <ToggleButton x:Name="RevealPassword" HorizontalAlignment="Right" Width="40" Margin="0,3,3,3"
+                                              Checked="RevealPassword_Changed" Unchecked="RevealPassword_Changed">
+                                    <ToggleButton.Style>
+                                        <Style TargetType="ToggleButton">
+                                            <Setter Property="Content" Value="Show"/>
+                                            <Setter Property="AutomationProperties.Name" Value="Show Password"/>
+                                            <Setter Property="ToolTip" Value="Show password"/>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter Property="Content" Value="Hide"/>
+                                                    <Setter Property="AutomationProperties.Name" Value="Hide Password"/>
+                                                    <Setter Property="ToolTip" Value="Hide password"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ToggleButton.Style>
+                                </ToggleButton>
+                            </Grid>
                             <TextBlock x:Name="CapsLockHint" Text="Caps Lock is on" FontSize="11"
                                        Foreground="#946216" Margin="0,4,0,0" Visibility="Collapsed"/>
                         </StackPanel>
@@ -152,7 +187,8 @@
                     <Expander Header="Domain Controller" FontSize="11" Foreground="#66758B" Margin="0,9,0,0">
                         <Grid Margin="0,8,0,0">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBox x:Name="ServerName" MaxLength="253" TextChanged="Identity_TextChanged"
+                            <ComboBox x:Name="ServerName" IsEditable="True" IsTextSearchEnabled="False" StaysOpenOnEdit="True"
+                                     MaxDropDownHeight="200" Loaded="HostName_Loaded" TextBoxBase.TextChanged="Identity_TextChanged"
                                      AutomationProperties.Name="Domain Controller" ToolTip="Optional controller hostname, for example dc01.corp.example.com."/>
                             <TextBlock Grid.Column="2" Text="Optional. Leave blank to use the domain." Style="{StaticResource Hint}" VerticalAlignment="Center"/>
                         </Grid>
@@ -179,6 +215,8 @@
                                          Style="{StaticResource TabButton}" Click="ChangeNavigation_Click"/>
                             <RadioButton x:Name="NetworkNavigation" GroupName="Navigation" Content="Network"
                                          Style="{StaticResource TabButton}" Click="NetworkNavigation_Click"/>
+                            <RadioButton x:Name="LogNavigation" GroupName="Navigation" Content="Log"
+                                         Style="{StaticResource TabButton}" Click="LogNavigation_Click"/>
                         </StackPanel>
                     </Border>
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="15,12">
@@ -252,6 +290,13 @@
                             </StackPanel>
                         </Grid>
                     </ScrollViewer>
+                    <DockPanel x:Name="LogPanel" Grid.Row="1" Visibility="Collapsed" Margin="12,8">
+                        <Button DockPanel.Dock="Bottom" Content="Clear Log" HorizontalAlignment="Right"
+                                Style="{StaticResource SecondaryButton}" Margin="0,6,0,0" Click="ClearLog_Click"/>
+                        <TextBox x:Name="CheckLog" IsReadOnly="True" IsUndoEnabled="False" Height="Auto"
+                                 VerticalContentAlignment="Top" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Operation Log"/>
+                    </DockPanel>
                 </Grid>
             </Border>
             <Grid Grid.Row="3" Margin="0,10,0,0">

@@ -37,7 +37,8 @@ public static class DiagnosticReport
     private static StringBuilder Header(ConnectionSettings settings, string operation) => new StringBuilder()
         .AppendLine("AD Access · diagnostic report").AppendLine($"Timestamp: {DateTimeOffset.Now:O}")
         .AppendLine($"Operation: {operation}").AppendLine($"Domain: {settings.Domain}")
-        .AppendLine($"Username: {settings.UserName}").AppendLine($"Target: {settings.Target}")
+        .AppendLine($"Username: {settings.UserName}")
+        .AppendLine($"Target: {settings.Target}")
         .AppendLine("No passwords are included.").AppendLine();
 
     private static string FormatDate(DateTimeOffset? value) =>
